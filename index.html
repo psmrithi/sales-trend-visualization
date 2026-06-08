@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Trend Visualization</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #161a22;
+      --surface2: #1e2330;
+      --border: rgba(255,255,255,0.07);
+      --text: #f0f2f7;
+      --muted: #7a8299;
+      --accent: #4f8ef7;
+      --accent2: #34d99a;
+      --accent3: #f7984f;
+      --accent4: #e05cff;
+      --red: #f7564f;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    header {
+      max-width: 1200px;
+      margin: 0 auto 2.5rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    header .brand {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    header .brand span {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    header .brand h1 {
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .year-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .year-tabs button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .year-tabs button.active,
+    .year-tabs button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .dashboard {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+
+    .kpi-card.blue::before  { background: var(--accent); }
+    .kpi-card.green::before { background: var(--accent2); }
+    .kpi-card.orange::before{ background: var(--accent3); }
+    .kpi-card.purple::before{ background: var(--accent4); }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .kpi-badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 20px;
+    }
+
+    .kpi-badge.up   { background: rgba(52,217,154,0.15); color: var(--accent2); }
+    .kpi-badge.down { background: rgba(247,86,79,0.15);  color: var(--red); }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 820px) {
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .top-product {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .top-product:last-child { border-bottom: none; }
+
+    .product-name {
+      font-size: 13px;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .product-bar-wrap {
+      width: 90px;
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .product-bar {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .product-value {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    footer {
+      max-width: 1200px;
+      margin: 2.5rem auto 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>Analytics Dashboard</span>
+    <h1>Sales Trend Visualization</h1>
+  </div>
+  <div class="year-tabs">
+    <button class="active" onclick="switchYear(2024, this)">2024</button>
+    <button onclick="switchYear(2023, this)">2023</button>
+    <button onclick="switchYear(2022, this)">2022</button>
+  </div>
+</header>
+
+<div class="dashboard">
+
+  <!-- KPI Cards -->
+  <div class="kpi-row">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-revenue">$0</div>
+      <span class="kpi-badge up" id="kpi-rev-badge">↑ 0%</span>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Units Sold</div>
+      <div class="kpi-value" id="kpi-units">0</div>
+      <span class="kpi-badge up" id="kpi-units-badge">↑ 0%</span>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Avg. Monthly Sales</div>
+      <div class="kpi-value" id="kpi-avg">$0</div>
+      <span class="kpi-badge up" id="kpi-avg-badge">↑ 0%</span>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Best Month</div>
+      <div class="kpi-value" id="kpi-best">—</div>
+      <span class="kpi-badge up">Peak</span>
+    </div>
+  </div>
+
+  <!-- Main chart + Donut -->
+  <div class="chart-grid">
+    <div class="card">
+      <div class="card-title">Monthly Revenue &amp; Units</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#4f8ef7"></div>Revenue</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#34d99a"></div>Units Sold</div>
+      </div>
+      <div style="position:relative;height:280px;">
+        <canvas id="mainChart" role="img" aria-label="Monthly revenue and units sold bar chart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Revenue by Region</div>
+      <div style="position:relative;height:200px;margin-bottom:12px;">
+        <canvas id="donutChart" role="img" aria-label="Revenue by region donut chart"></canvas>
+      </div>
+      <div class="legend" id="donut-legend"></div>
+    </div>
+  </div>
+
+  <!-- Bottom row -->
+  <div class="bottom-grid">
+
+    <div class="card">
+      <div class="card-title">Quarterly Trend</div>
+      <div style="position:relative;height:180px;">
+        <canvas id="lineChart" role="img" aria-label="Quarterly revenue trend line chart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Top Products</div>
+      <div id="products-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Sales by Channel</div>
+      <div style="position:relative;height:180px;">
+        <canvas id="channelChart" role="img" aria-label="Sales by channel horizontal bar chart"></canvas>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>Built with Chart.js &mdash; Sales Trend Visualization Project</footer>
+
+<script>
+const DATA = {
+  2024: {
+    months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    revenue: [42000,38000,51000,47000,63000,58000,72000,69000,55000,81000,76000,95000],
+    units:   [210,190,255,235,315,290,360,345,275,405,380,475],
+    regions: { North: 37, South: 28, East: 22, West: 13 },
+    quarterly: [131000, 168000, 196000, 252000],
+    products: [
+      { name: 'Pro Headset X1', value: '$94K', pct: 95 },
+      { name: 'Smart Desk Lamp', value: '$78K', pct: 79 },
+      { name: 'USB-C Hub 7-in-1', value: '$65K', pct: 66 },
+      { name: 'Ergonomic Chair', value: '$51K', pct: 52 },
+      { name: 'Mechanical Keyboard', value: '$43K', pct: 44 },
+    ],
+    channels: { Online: 54, Retail: 28, Wholesale: 12, Direct: 6 },
+    kpi: { rev: '$747K', revBadge: { text: '↑ 18.3%', up: true }, units: '3,735', unitsBadge: { text: '↑ 14.6%', up: true }, avg: '$62.3K', avgBadge: { text: '↑ 18.3%', up: true }, best: 'Dec' }
+  },
+  2023: {
+    months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    revenue: [35000,32000,44000,40000,53000,49000,61000,58000,46000,68000,63000,82000],
+    units:   [175,160,220,200,265,245,305,290,230,340,315,410],
+    regions: { North: 34, South: 30, East: 21, West: 15 },
+    quarterly: [111000,142000,165000,213000],
+    products: [
+      { name: 'Pro Headset X1', value: '$80K', pct: 85 },
+      { name: 'Smart Desk Lamp', value: '$65K', pct: 69 },
+      { name: 'USB-C Hub 7-in-1', value: '$55K', pct: 59 },
+      { name: 'Ergonomic Chair', value: '$44K', pct: 47 },
+      { name: 'Mechanical Keyboard', value: '$38K', pct: 40 },
+    ],
+    channels: { Online: 48, Retail: 32, Wholesale: 13, Direct: 7 },
+    kpi: { rev: '$631K', revBadge: { text: '↑ 12.1%', up: true }, units: '2,955', unitsBadge: { text: '↑ 9.8%', up: true }, avg: '$52.6K', avgBadge: { text: '↑ 12.1%', up: true }, best: 'Dec' }
+  },
+  2022: {
+    months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    revenue: [28000,25000,36000,32000,44000,40000,50000,47000,38000,56000,51000,66000],
+    units:   [140,125,180,160,220,200,250,235,190,280,255,330],
+    regions: { North: 31, South: 33, East: 20, West: 16 },
+    quarterly: [89000,116000,135000,173000],
+    products: [
+      { name: 'Pro Headset X1', value: '$67K', pct: 72 },
+      { name: 'Smart Desk Lamp', value: '$54K', pct: 58 },
+      { name: 'USB-C Hub 7-in-1', value: '$46K', pct: 49 },
+      { name: 'Ergonomic Chair', value: '$37K', pct: 40 },
+      { name: 'Mechanical Keyboard', value: '$30K', pct: 32 },
+    ],
+    channels: { Online: 41, Retail: 36, Wholesale: 15, Direct: 8 },
+    kpi: { rev: '$513K', revBadge: { text: '↑ 7.4%', up: true }, units: '2,565', unitsBadge: { text: '↑ 5.2%', up: true }, avg: '$42.8K', avgBadge: { text: '↑ 7.4%', up: true }, best: 'Dec' }
+  }
+};
+
+const REGION_COLORS = ['#4f8ef7','#34d99a','#f7984f','#e05cff'];
+const CHANNEL_COLORS = ['#4f8ef7','#34d99a','#f7984f','#e05cff'];
+
+let mainChart, donutChart, lineChart, channelChart;
+
+function destroyAll() {
+  [mainChart, donutChart, lineChart, channelChart].forEach(c => c && c.destroy());
+}
+
+function buildCharts(year) {
+  const d = DATA[year];
+
+  destroyAll();
+
+  // KPI
+  const k = d.kpi;
+  document.getElementById('kpi-revenue').textContent = k.rev;
+  document.getElementById('kpi-units').textContent = k.units;
+  document.getElementById('kpi-avg').textContent = k.avg;
+  document.getElementById('kpi-best').textContent = k.best;
+  const rb = document.getElementById('kpi-rev-badge');
+  rb.textContent = k.revBadge.text;
+  rb.className = 'kpi-badge ' + (k.revBadge.up ? 'up' : 'down');
+  const ub = document.getElementById('kpi-units-badge');
+  ub.textContent = k.unitsBadge.text;
+  ub.className = 'kpi-badge ' + (k.unitsBadge.up ? 'up' : 'down');
+  const ab = document.getElementById('kpi-avg-badge');
+  ab.textContent = k.avgBadge.text;
+  ab.className = 'kpi-badge ' + (k.avgBadge.up ? 'up' : 'down');
+
+  const gridColor = 'rgba(255,255,255,0.05)';
+  const tickColor = '#7a8299';
+
+  // Main bar+line chart
+  mainChart = new Chart(document.getElementById('mainChart'), {
+    data: {
+      labels: d.months,
+      datasets: [
+        {
+          type: 'bar',
+          label: 'Revenue',
+          data: d.revenue,
+          backgroundColor: 'rgba(79,142,247,0.7)',
+          borderColor: '#4f8ef7',
+          borderWidth: 1,
+          borderRadius: 4,
+          yAxisID: 'y',
+        },
+        {
+          type: 'line',
+          label: 'Units Sold',
+          data: d.units,
+          borderColor: '#34d99a',
+          backgroundColor: 'rgba(52,217,154,0.1)',
+          pointBackgroundColor: '#34d99a',
+          pointRadius: 4,
+          tension: 0.4,
+          yAxisID: 'y2',
+          fill: true,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1e2330',
+        titleColor: '#f0f2f7',
+        bodyColor: '#7a8299',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        callbacks: {
+          label: ctx => ctx.datasetIndex === 0
+            ? ' $' + ctx.parsed.y.toLocaleString()
+            : ' ' + ctx.parsed.y + ' units'
+        }
+      }},
+      scales: {
+        x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
+        y: {
+          position: 'left',
+          ticks: { color: tickColor, font: { size: 11 }, callback: v => '$' + (v/1000).toFixed(0) + 'K' },
+          grid: { color: gridColor }
+        },
+        y2: {
+          position: 'right',
+          ticks: { color: '#34d99a', font: { size: 11 } },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+
+  // Donut
+  const regions = Object.keys(d.regions);
+  const regVals = Object.values(d.regions);
+  donutChart = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: regions,
+      datasets: [{ data: regVals, backgroundColor: REGION_COLORS, borderColor: '#161a22', borderWidth: 3, hoverOffset: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e2330',
+          titleColor: '#f0f2f7',
+          bodyColor: '#7a8299',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          callbacks: { label: ctx => ' ' + ctx.label + ': ' + ctx.raw + '%' }
+        }
+      }
+    }
+  });
+  // Custom legend
+  const legendEl = document.getElementById('donut-legend');
+  legendEl.innerHTML = regions.map((r,i) =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${REGION_COLORS[i]}"></div>${r} ${regVals[i]}%</div>`
+  ).join('');
+
+  // Line chart (quarterly)
+  lineChart = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: {
+      labels: ['Q1','Q2','Q3','Q4'],
+      datasets: [{
+        label: 'Revenue',
+        data: d.quarterly,
+        borderColor: '#f7984f',
+        backgroundColor: 'rgba(247,152,79,0.12)',
+        pointBackgroundColor: '#f7984f',
+        pointRadius: 5,
+        tension: 0.4,
+        fill: true,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1e2330',
+        titleColor: '#f0f2f7',
+        bodyColor: '#7a8299',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        callbacks: { label: ctx => ' $' + (ctx.parsed.y/1000).toFixed(0) + 'K' }
+      }},
+      scales: {
+        x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
+        y: { ticks: { color: tickColor, font: { size: 11 }, callback: v => '$' + (v/1000).toFixed(0) + 'K' }, grid: { color: gridColor } }
+      }
+    }
+  });
+
+  // Horizontal bar — channels
+  const channels = Object.keys(d.channels);
+  const channelVals = Object.values(d.channels);
+  channelChart = new Chart(document.getElementById('channelChart'), {
+    type: 'bar',
+    data: {
+      labels: channels,
+      datasets: [{
+        data: channelVals,
+        backgroundColor: CHANNEL_COLORS,
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1e2330',
+        titleColor: '#f0f2f7',
+        bodyColor: '#7a8299',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        callbacks: { label: ctx => ' ' + ctx.raw + '%' }
+      }},
+      scales: {
+        x: { ticks: { color: tickColor, font: { size: 11 }, callback: v => v + '%' }, grid: { color: gridColor }, max: 60 },
+        y: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Products list
+  const list = document.getElementById('products-list');
+  list.innerHTML = d.products.map(p => `
+    <div class="top-product">
+      <div>
+        <div class="product-name">${p.name}</div>
+        <div class="product-bar-wrap"><div class="product-bar" style="width:${p.pct}%"></div></div>
+      </div>
+      <div class="product-value">${p.value}</div>
+    </div>
+  `).join('');
+}
+
+function switchYear(year, btn) {
+  document.querySelectorAll('.year-tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildCharts(year);
+}
+
+buildCharts(2024);
+</script>
+</body>
+</html>
